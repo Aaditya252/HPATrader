@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pump Radar — Quant Trading OS</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #0d1117; color: #e6edf3; margin: 0; padding: 1.5rem; }
+    h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+    #status { color: #8b949e; font-size: 0.85rem; margin-bottom: 1rem; }
+    .live { color: #3fb950; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #30363d; }
+    th { color: #8b949e; }
+    .hot { color: #3fb950; }
+    .tier1 { background: #1f3d2a; }
+    .enter { color: #58a6ff; font-weight: 600; }
+    .bad { color: #f85149; }
+  </style>
+</head>
+<body>
+  <h1>Pump Radar <small style="font-weight:normal;color:#8b949e">— live DexScreener</small></h1>
+  <p id="status">Connecting…</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Symbol</th><th>PRS</th><th>Phase</th><th>P(pump)</th><th>Tier</th>
+        <th>Timing</th><th>Enter</th><th>Safety</th><th>Liquidity</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script>
+    const API = location.origin;
+    let useSSE = true;
+
+    function render(data) {
+      document.getElementById('status').innerHTML =
+        '<span class="live">●</span> Live — ' + data.length + ' tokens — ' + new Date().toLocaleTimeString();
+      document.getElementById('rows').innerHTML = data.map(row => {
+        const cls = row.tier === 'T1' ? 'tier1' : (row.prs >= 70 ? 'hot' : '');
+        return `<tr class="${cls}">
+          <td>${row.symbol}</td>
+          <td class="hot">${Number(row.prs).toFixed(1)}</td>
+          <td>${row.phase}</td>
+          <td>${(row.p_pump * 100).toFixed(1)}%</td>
+          <td>${row.tier}</td>
+          <td>${row.timing_phase}</td>
+          <td class="${row.enter_long ? 'enter' : ''}">${row.enter_long ? 'YES' : '—'}</td>
+          <td class="${row.safety_pass ? '' : 'bad'}">${row.safety_pass ? 'OK' : 'FAIL'}</td>
+          <td>$${Math.round(row.liquidity_usd).toLocaleString()}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function poll() {
+      const r = await fetch(API + '/radar');
+      render(await r.json());
+    }
+
+    function connectSSE() {
+      const es = new EventSource(API + '/radar/stream');
+      es.onmessage = (e) => {
+        try { render(JSON.parse(e.data)); } catch (_) {}
+      };
+      es.onerror = () => {
+        es.close();
+        useSSE = false;
+        document.getElementById('status').textContent = 'SSE unavailable — polling every 2s';
+        poll();
+        setInterval(poll, 2000);
+      };
+    }
+
+    fetch(API + '/health').then(r => r.json()).then(h => {
+      document.getElementById('status').textContent =
+        'Store: ' + h.store + (h.redis_ok ? ' (Redis OK)' : '') + ' — ' + h.tokens_tracked + ' tokens';
+      if (useSSE) connectSSE();
+      else { poll(); setInterval(poll, 2000); }
+    }).catch(() => {
+      document.getElementById('status').textContent = 'Start stack: .\\scripts\\run_dev.ps1';
+    });
+  </script>
+</body>
+</html>

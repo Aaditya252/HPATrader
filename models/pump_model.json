@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "feature_names": [
+    "prs_norm",
+    "buy_ratio",
+    "volume_z",
+    "liquidity_log",
+    "holder_growth",
+    "smart_money_norm",
+    "social_slope",
+    "influencer",
+    "spread_penalty",
+    "prs_slope"
+  ],
+  "weights": [2.2, 1.8, 1.4, 0.9, 1.1, 1.0, 1.3, 0.8, -0.6, 1.5],
+  "bias": -1.85,
+  "platt_a": 1.1,
+  "platt_b": -0.05,
+  "base_rate": 0.12
+}
